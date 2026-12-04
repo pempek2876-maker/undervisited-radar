@@ -121,22 +121,30 @@ def find_paths():
         inp = sys.argv[1]
         return inp, os.path.join(os.path.dirname(inp) or ".",
                                  os.path.splitext(os.path.basename(inp))[0] + ".out")
-    ins = sorted(glob.glob("/input/*.in"))
+    # Outside the grader's container, MAKEFUN_INPUT_DIR and
+    # MAKEFUN_OUTPUT_DIR stand in for /input and /output (the process
+    # driver sets them to host scratch dirs; the sandbox mounts them at
+    # /input and /output). This is how the house entries do it.
+    in_dir = os.environ.get("MAKEFUN_INPUT_DIR", "/input")
+    out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
+    ins = sorted(glob.glob(os.path.join(in_dir, "*.in")))
+    if not ins:
+        ins = sorted(glob.glob("/input/*.in"))
     if not ins:
         ins = sorted(glob.glob("input/*.in"))
     if not ins:
         return None, None
     inp = ins[0]
     stem = os.path.splitext(os.path.basename(inp))[0]
-    if os.path.isdir("/output"):
-        return inp, os.path.join("/output", stem + ".out")
-    return inp, os.path.join(os.path.dirname(inp) or ".", stem + ".out")
+    return inp, os.path.join(out_dir, stem + ".out")
 
 
 def main():
     in_path, out_path = find_paths()
     if in_path is None:
-        with open("/output/answer.out", "w", encoding="utf-8") as f:
+        out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
+        os.makedirs(out_dir, exist_ok=True)
+        with open(os.path.join(out_dir, "answer.out"), "w", encoding="utf-8") as f:
             f.write('{"ranked": []}')
         return
     with open(in_path, "r", encoding="utf-8") as f:
